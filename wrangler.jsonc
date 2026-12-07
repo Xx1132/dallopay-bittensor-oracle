@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dallopay-bittensor-oracle",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    // Public, non-secret settings. API keys go in `wrangler secret put` (see README).
+    "BASE_SEPOLIA_RPC_URL": "https://sepolia.base.org",
+    "FINNEY_RPC_URL": "https://entrypoint-finney.opentensor.ai",
+    "CHUTES_BASE_URL": "https://llm.chutes.ai/v1",
+    "DESEARCH_BASE_URL": "https://api.desearch.ai",
+    "POLICY_MIN_SCORE": "70"
+  }
+}

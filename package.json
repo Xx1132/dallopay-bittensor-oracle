@@ -1,0 +1,21 @@
+{
+  "name": "dallopay-bittensor-oracle",
+  "version": "0.2.0",
+  "description": "DalloPay Trusted Settlement Agent: a fail-closed stablecoin payment gate that orchestrates five Bittensor subnets and anchors its consensus to the Finney chain and Base Sepolia.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "dallopay-bittensor-mcp": "bin/mcp-stdio.mjs" },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "key": "node scripts/new-settler-key.mjs",
+    "settle": "node scripts/settle-onchain.mjs",
+    "mcp": "node bin/mcp-stdio.mjs"
+  },
+  "devDependencies": {
+    "viem": "^2.21.0",
+    "wrangler": "^4.40.0"
+  }
+}

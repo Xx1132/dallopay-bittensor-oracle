@@ -1,0 +1,24 @@
+# Copy to .dev.vars for `wrangler dev`, or set each with `npx wrangler secret put NAME`.
+# Every key is optional: without it that subnet's stage runs its deterministic
+# fallback and the dashboard says so. Keyless real probes run either way.
+
+# SN64 Chutes (https://chutes.ai) – LLM invoice / context risk
+CHUTES_API_KEY=
+# CHUTES_MODEL=deepseek-ai/DeepSeek-V3.2-TEE
+
+# SN22 Desearch (https://desearch.ai) – live web + X search
+DESEARCH_API_KEY=
+
+# SN62 Ridges – payload audit endpoint (POST JSON, returns {score, findings[]})
+RIDGES_ENDPOINT=
+RIDGES_API_KEY=
+
+# SN8 Taoshi – signal endpoint (GET ?asset=, returns {volatility})
+TAOSHI_ENDPOINT=
+TAOSHI_API_KEY=
+
+# SN34 BitMind – image detection endpoint (POST {image}, returns {isAI, confidence})
+BITMIND_ENDPOINT=
+BITMIND_API_KEY=
+
+LIVE_TIMEOUT_MS=9000
