@@ -100,7 +100,7 @@ async function loadProofs(){
   const {proofs}=await getJSON('/api/proofs');
   const box=$('#proofs');const items=Object.entries(proofs).filter(([,p])=>p);
   if(!items.length){box.innerHTML='<div class="empty">Proof transactions not recorded yet.</div>';return;}
-  box.innerHTML=items.map(([k,p])=>'<div class="card"><div class="badges"><span class="b '+(k==='settle'?'LIVE':'ERROR')+'">'+(k==='settle'?'SETTLED WITH CONSENSUS':'BLOCKED · AUDIT LOG')+'</span><span class="b CHAIN">BASE SEPOLIA</span></div><h3>'+esc(p.invoiceId)+'</h3><div class="label">tx</div><a class="mono" href="https://sepolia.basescan.org/tx/'+esc(p.txHash)+'" target="_blank" rel="noopener">'+esc(p.txHash)+'</a><div class="label">memo</div><div class="hash">'+esc(p.memo)+'</div><div class="probe">Finney anchor #'+esc(p.record?.anchor?.block)+' · score '+esc(p.record?.score)+'</div><button class="small" data-tx="'+esc(p.txHash)+'">Verify on-chain now</button><div class="probe" data-out></div></div>').join('');
+  box.innerHTML=items.map(([k,p])=>'<div class="card"><div class="badges"><span class="b '+(k==='settle'?'LIVE':'ERROR')+'">'+(k==='settle'?'SETTLED WITH CONSENSUS':'BLOCKED · AUDIT LOG')+'</span><span class="b CHAIN">BASE SEPOLIA</span></div><h3>'+esc(p.invoiceId)+'</h3><div class="label">tx</div>'+(p.txHash?'<a class="mono" href="https://sepolia.basescan.org/tx/'+esc(p.txHash)+'" target="_blank" rel="noopener">'+esc(p.txHash)+'</a>':'<div class="probe">Record frozen, not on-chain yet · <a href="/anchor">write it with a wallet</a></div>')+'<div class="label">memo</div><div class="hash">'+esc(p.memo)+'</div><div class="probe">Finney anchor #'+esc(p.record?.anchor?.block)+' · score '+esc(p.record?.score)+'</div>'+(p.txHash?'<button class="small" data-tx="'+esc(p.txHash)+'">Verify on-chain now</button><div class="probe" data-out></div>':'')+'</div>').join('');
   box.querySelectorAll('button[data-tx]').forEach(b=>b.onclick=async()=>{const o=b.nextElementSibling;o.textContent='Reading Base Sepolia…';const v=await getJSON('/api/verify?tx='+b.dataset.tx);o.className='probe '+(v.verified?'ok':'no');o.textContent=v.verified?('verified · '+v.kind+' · block '+v.block+' · '+v.confirmations+' confirmations · record re-hash '+(v.checks.record_rehash_matches?'matches':'n/a')):('not verified · '+(v.error||JSON.stringify(v.checks)));});
 }
 async function init(){
@@ -159,4 +159,50 @@ ${SELF_CHECK.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b}</td><td class=
 
 <footer>Honesty note: Finney chain reads, Chutes model discovery, DNS-over-HTTPS, Base Sepolia RPC and the stablecoin spot reference are real calls on every request. Subnet inference (Chutes chat, Desearch search, Ridges, Taoshi, BitMind) runs live only where this deployment holds that subnet's API key; otherwise the card says DETERMINISTIC FALLBACK. Testnet only — no real funds move.</footer>
 </div><script>${JS.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+}
+
+// /anchor — writes the frozen proof memos to Base Sepolia with the visitor's
+// own browser wallet (EIP-1193, e.g. MetaMask). The page never sees a key.
+const ANCHOR_JS = String.raw`
+const $=(s)=>document.querySelector(s);
+const esc=(v)=>String(v??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CHAIN={chainId:'0x14a34',chainName:'Base Sepolia',nativeCurrency:{name:'Ether',symbol:'ETH',decimals:18},rpcUrls:['https://sepolia.base.org'],blockExplorerUrls:['https://sepolia.basescan.org']};
+async function wallet(){
+  const eth=window.ethereum;if(!eth)throw new Error('No browser wallet found. Open this page in a browser with MetaMask.');
+  const [from]=await eth.request({method:'eth_requestAccounts'});
+  try{await eth.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN.chainId}]});}
+  catch(e){if(e&&(e.code===4902||e?.data?.originalError?.code===4902))await eth.request({method:'wallet_addEthereumChain',params:[CHAIN]});else throw e;}
+  if((await eth.request({method:'eth_chainId'}))!==CHAIN.chainId)throw new Error('Wallet is not on Base Sepolia (84532).');
+  return {eth,from};
+}
+async function send(p,out,btn){
+  btn.disabled=true;out.className='probe';out.textContent='Waiting for your wallet…';
+  try{
+    const {eth,from}=await wallet();
+    const hash=await eth.request({method:'eth_sendTransaction',params:[{from,to:p.to,value:'0x'+BigInt(p.valueWei).toString(16),data:p.memoHex}]});
+    out.innerHTML='Sent: <a class="mono" target="_blank" rel="noopener" href="https://sepolia.basescan.org/tx/'+esc(hash)+'">'+esc(hash)+'</a><br>Waiting for Base Sepolia…';
+    for(let i=0;i<30;i++){
+      await new Promise(r=>setTimeout(r,3000));
+      const v=await (await fetch('/api/verify?tx='+hash+'&expected='+p.digest)).json();
+      if(v.verified){out.className='probe ok';out.innerHTML='Verified on Base Sepolia · block '+v.block+' · memo hash matches · <a class="mono" target="_blank" rel="noopener" href="'+esc(v.explorer)+'">'+esc(hash)+'</a>';return;}
+      if(v.checks&&v.checks.mined&&!v.checks.success){out.className='probe no';out.textContent='Transaction reverted.';return;}
+    }
+    out.textContent+=' (still pending — it will verify once mined)';
+  }catch(e){out.className='probe no';out.textContent=(e&&e.message)||String(e);btn.disabled=false;}
+}
+(async()=>{
+  const {proofs}=await (await fetch('/api/proofs')).json();
+  const box=$('#anchors');
+  box.innerHTML=Object.entries(proofs).filter(([,p])=>p).map(([k,p])=>'<div class="card"><div class="badges"><span class="b '+(k==='settle'?'LIVE':'ERROR')+'">'+(k==='settle'?'1 · SETTLEMENT':'2 · BLOCK AUDIT LOG')+'</span><span class="b CHAIN">FINNEY #'+esc(p.record.anchor&&p.record.anchor.block)+'</span></div><h3>'+esc(p.invoiceId)+' → '+esc(p.record.decision)+'</h3><div class="label">to</div><div class="mono">'+esc(p.to)+(k==='settle'?' (demo merchant)':' (oracle audit sink)')+'</div><div class="label">value</div><div class="mono">'+(Number(p.valueWei)/1e18)+' ETH</div><div class="label">calldata memo</div><div class="hash">'+esc(p.memo)+'</div>'+(p.txHash?'<div class="probe ok">Already on-chain: <a class="mono" target="_blank" rel="noopener" href="https://sepolia.basescan.org/tx/'+esc(p.txHash)+'">'+esc(p.txHash)+'</a></div>':'<button class="small" data-k="'+k+'">Send with my wallet (Base Sepolia)</button><div class="probe" data-out></div>')+'</div>').join('');
+  box.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>send(proofs[b.dataset.k],b.nextElementSibling,b));
+})();
+`;
+
+export function anchorHtml() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Anchor proofs · DalloPay × Bittensor</title><style>${CSS}</style></head><body><div class="wrap">
+<header><h1>Anchor the proofs <span>Base Sepolia</span></h1><a class="pill" href="/">← Dashboard</a></header>
+<p class="lede">These two records were decided live by the five-subnet gate and frozen in <code>src/proofs.js</code>. Each button asks your browser wallet to send one Base Sepolia transaction whose calldata is the memo below — the approved settlement carries <code>bittensor_consensus_sha256</code>, the blocked payment carries its <code>audit_sha256</code>. Testnet only; the page never sees a key.</p>
+<div class="cards" id="anchors"><div class="empty">Loading…</div></div>
+</div><script>${ANCHOR_JS.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 }

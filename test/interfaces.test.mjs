@@ -95,6 +95,16 @@ test('recorded on-chain proofs re-hash to the digest in their memo', async (t) =
     assert.equal(memo.hash, p.digest);
     assert.equal(memo.kind, p.kind);
     assert.equal(p.record.decision, p.kind === 'SETTLE' ? 'APPROVED' : 'BLOCKED');
-    assert.match(p.txHash, /^0x[0-9a-f]{64}$/);
+    assert.equal(p.memoHex, toHexData(p.memo));
+    if (p.txHash !== null) assert.match(p.txHash, /^0x[0-9a-f]{64}$/);
   }
+});
+
+test('anchor page offers a wallet send for each frozen proof', async () => {
+  const res = await worker.fetch(new Request('https://x.dev/anchor'), {});
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(html, /eth_sendTransaction/);
+  assert.match(html, /0x14a34/);
+  assert.doesNotMatch(html, /privateKey|eth_sign\b/);
 });

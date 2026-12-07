@@ -9,7 +9,7 @@ import { SUBNETS, NETUIDS } from './subnets/registry.js';
 import { finneySnapshot } from './finney.js';
 import { chutesModels } from './subnets/sn64-chutes.js';
 import { attempt } from './subnets/common.js';
-import { dashboardHtml } from './dashboard.js';
+import { dashboardHtml, anchorHtml } from './dashboard.js';
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -59,6 +59,9 @@ export default {
 
       if (pathname === '/' && request.method === 'GET') {
         return new Response(dashboardHtml(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'" } });
+      }
+      if (pathname === '/anchor' && request.method === 'GET') {
+        return new Response(anchorHtml(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" } });
       }
       if (pathname === '/healthz') return json({ ok: true, service: 'dallopay-bittensor-oracle', version: '0.2.0' });
       if (pathname === '/api/presets') return json({ presets: presetList(), invoices: Object.fromEntries(Object.entries(PRESETS).map(([k, v]) => [k, v.invoice])) });

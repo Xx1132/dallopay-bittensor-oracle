@@ -7,7 +7,19 @@
 const SAFE = (s) => String(s ?? '').replace(/[^A-Za-z0-9._:<>\-]/g, '_').slice(0, 64);
 
 export const settlementMemo = (invoiceId, hash) => `DPBT1|SETTLE|${SAFE(invoiceId)}|${hash}`;
-export const blockMemo = (invoiceId, hash, reasons = []) => `DPBT1|BLOCK|${SAFE(invoiceId)}|${hash}|${reasons.slice(0, 4).map(SAFE).join(',')}`;
+// One reason per vetoing subnet first, so the memo shows who blocked it.
+export function memoReasons(reasons = [], max = 5) {
+  const seen = new Set();
+  const first = [];
+  const rest = [];
+  for (const r of reasons) {
+    const who = r.startsWith('VETO:') ? r.split(':')[1] : r;
+    (seen.has(who) ? rest : first).push(r);
+    seen.add(who);
+  }
+  return [...first, ...rest].slice(0, max);
+}
+export const blockMemo = (invoiceId, hash, reasons = []) => `DPBT1|BLOCK|${SAFE(invoiceId)}|${hash}|${memoReasons(reasons).map(SAFE).join(',')}`;
 
 export const toHexData = (text) => `0x${[...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 
