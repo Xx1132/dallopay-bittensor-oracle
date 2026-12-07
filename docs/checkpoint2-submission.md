@@ -47,12 +47,13 @@ Real on every request: Finney chain reads for all five subnets and the anchor bl
 
 **On-chain proof**
 <!-- PROOFS:START -->
-- Settlement carrying the Bittensor consensus hash: _pending_
-- Blocked payment audit log: _pending_
+- Settlement carrying `bittensor_consensus_sha256` = `3a65d8625c3952bed36dc23029ffff101089e4ff38ae64682fa70bd898a8a076`: https://sepolia.basescan.org/tx/0xa4ca0bb226aaa199c5b18b80d758ae70b3e258b100c8a248cc728a08f3ea575a
+- Blocked payment audit log, `audit_sha256` = `5bfe5aebbb2664558a627722c4d69569c379dc5db930a07da458ee77096acfc6`: https://sepolia.basescan.org/tx/0x8b10fa6eda8f47133079f282917d17ec716b9b29b1cab1fadd241cf7f466fb50
+- Both verdicts anchored to Bittensor Finney block #9671774; the full records are in `src/proofs.js` and re-hash to the memo digests.
 <!-- PROOFS:END -->
 
 **What did you build since Checkpoint #1?**
-Checkpoint #1 described the Trusted Settlement Agent. Checkpoint #2 is the working prototype: the five-subnet pipeline, the Finney anchor, the fail-closed policy and consensus hash, two MCP tools (`bittensor_risk_gate`, `settled_with_subnet_proof`) that sit in front of our existing `dallopay-mcp` `send_payment`, a public dashboard on Cloudflare Workers, the two Base Sepolia proof transactions, and a test suite (23 tests, CI on every push).
+Checkpoint #1 described the Trusted Settlement Agent. Checkpoint #2 is the working prototype: the five-subnet pipeline, the Finney anchor, the fail-closed policy and consensus hash, two MCP tools (`bittensor_risk_gate`, `settled_with_subnet_proof`) that sit in front of our existing `dallopay-mcp` `send_payment`, a public dashboard on Cloudflare Workers, the two Base Sepolia proof transactions, and a test suite (node:test, CI on every push).
 
 **Technical architecture**
 Cloudflare Worker with zero runtime dependencies (fetch + WebCrypto). `pipeline.js` starts the Finney snapshot and the five stages concurrently with per-call timeouts; `policy.js` decides and builds the canonical record; `memo.js` encodes `DPBT1|SETTLE|…` / `DPBT1|BLOCK|…` calldata; `verify.js` reads a transaction back and re-hashes the stored record; `mcp.js` serves the tools over Streamable HTTP (`POST /mcp`) and stdio. Diagram in the README.

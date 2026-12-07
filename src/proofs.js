@@ -13,9 +13,9 @@ export const PROOFS = {
     "valueWei": "1000000000000",
     "decidedAt": "2026-12-07T17:45:27.749Z",
     "liveSubnets": 0,
-    "txHash": null,
-    "baseSepoliaBlock": null,
-    "from": null,
+    "txHash": "0xa4ca0bb226aaa199c5b18b80d758ae70b3e258b100c8a248cc728a08f3ea575a",
+    "baseSepoliaBlock": 68722773,
+    "from": "0xb42f812a44c22cc6b861478900401ee759ebead6",
     "record": {
       "v": "DPBT1",
       "policy": "dpbt-policy-1",
@@ -91,7 +91,9 @@ export const PROOFS = {
       "min_score": 70,
       "decision": "APPROVED",
       "reasons": []
-    }
+    },
+    "execution": "smart-account",
+    "txTo": "0xdb9b1e94b5b69df7e401ddbede43491141047db3"
   },
   "block": {
     "kind": "BLOCK",
@@ -103,9 +105,9 @@ export const PROOFS = {
     "valueWei": "0",
     "decidedAt": "2026-12-07T17:45:27.761Z",
     "liveSubnets": 0,
-    "txHash": null,
-    "baseSepoliaBlock": null,
-    "from": null,
+    "txHash": "0x8b10fa6eda8f47133079f282917d17ec716b9b29b1cab1fadd241cf7f466fb50",
+    "baseSepoliaBlock": 68722625,
+    "from": "0xb01caea8c6c47bbf4f4b4c5080ca642043359c2e",
     "record": {
       "v": "DPBT1",
       "policy": "dpbt-policy-1",
@@ -212,6 +214,8 @@ export const PROOFS = {
         "VETO:sn34:SYNTHETIC_MEDIA",
         "SCORE_BELOW_THRESHOLD:18.75<70"
       ]
-    }
+    },
+    "execution": "smart-account",
+    "txTo": "0xdb9b1e94b5b69df7e401ddbede43491141047db3"
   }
 };

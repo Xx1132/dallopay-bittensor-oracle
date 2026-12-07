@@ -68,9 +68,9 @@ test('amount and score helpers', () => {
 test('memo round-trips as plain calldata and after ERC-20 transfer arguments', () => {
   const h = 'a'.repeat(64);
   const m = settlementMemo('INV-1', h);
-  assert.deepEqual(parseMemo(toHexData(m)), { version: 'DPBT1', kind: 'SETTLE', invoiceId: 'INV-1', hash: h, reasons: [], erc20: false });
+  assert.deepEqual(parseMemo(toHexData(m)), { version: 'DPBT1', kind: 'SETTLE', invoiceId: 'INV-1', hash: h, reasons: [], nested: false });
   const erc20 = '0xa9059cbb' + '0'.repeat(128) + toHexData(m).slice(2);
-  assert.equal(parseMemo(erc20).erc20, true);
+  assert.equal(parseMemo(erc20).nested, true);
   const b = parseMemo(toHexData(blockMemo('X Y', h, ['VETO:sn64:PROMPT_INJECTION', 'SCORE_BELOW_THRESHOLD:18<70'])));
   assert.equal(b.kind, 'BLOCK');
   assert.equal(b.invoiceId, 'X_Y');

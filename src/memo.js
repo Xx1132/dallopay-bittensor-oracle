@@ -28,11 +28,10 @@ export function parseMemo(data) {
   if (!hex || hex.length % 2) return null;
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  const at = text.indexOf('DPBT1|');
-  if (at < 0) return null;
-  const parts = text.slice(at).replace(/\0+$/, '').split('|');
-  const [v, kind, invoiceId, hash, reasons] = parts;
-  if (v !== 'DPBT1' || !['SETTLE', 'BLOCK'].includes(kind) || !/^[0-9a-f]{64}$/.test(hash || '')) return null;
-  return { version: v, kind, invoiceId, hash, reasons: reasons ? reasons.split(',') : [], erc20: at > 0 };
+  // latin1 keeps one char per byte, so the memo is found even when it is
+  // nested inside a smart-account call (ERC-4337 / EIP-7702 execute()).
+  const text = [...bytes].map((b) => String.fromCharCode(b)).join('');
+  const m = /DPBT1\|(SETTLE|BLOCK)\|([A-Za-z0-9._:<>\-]{1,64})\|([0-9a-f]{64})(?:\|([A-Za-z0-9._:<>,\-]*))?/.exec(text);
+  if (!m) return null;
+  return { version: 'DPBT1', kind: m[1], invoiceId: m[2], hash: m[3], reasons: m[4] ? m[4].split(',') : [], nested: m.index > 0 };
 }

@@ -10,13 +10,15 @@
 ## On-chain proofs (Base Sepolia)
 
 <!-- PROOFS:START -->
-| | Transaction | What is in the calldata |
-|---|---|---|
-| Settlement with Bittensor consensus | _pending — see `scripts/settle-onchain.mjs`_ | `DPBT1\|SETTLE\|INV-2026-1207\|<bittensor_consensus_sha256>` |
-| Blocked payment (audit log) | _pending_ | `DPBT1\|BLOCK\|INV-URGENT-7731\|<audit_sha256>\|<reasons>` |
+| | Transaction | Calldata memo | Finney anchor |
+|---|---|---|---|
+| **Settlement with Bittensor consensus** (APPROVED, score 100) | [`0xa4ca0bb2…f3ea575a`](https://sepolia.basescan.org/tx/0xa4ca0bb226aaa199c5b18b80d758ae70b3e258b100c8a248cc728a08f3ea575a) · block 68722773 | `DPBT1|SETTLE|INV-2026-1207|3a65d8625c3952bed36dc23029ffff101089e4ff38ae64682fa70bd898a8a076` | #9671774 |
+| **Blocked payment audit log** (BLOCKED, score 18.75) | [`0x8b10fa6e…f466fb50`](https://sepolia.basescan.org/tx/0x8b10fa6eda8f47133079f282917d17ec716b9b29b1cab1fadd241cf7f466fb50) · block 68722625 | `DPBT1|BLOCK|INV-URGENT-7731|5bfe5aebbb2664558a627722c4d69569c379dc5db930a07da458ee77096acfc6|VETO:sn64:HIDDEN_TEXT,VETO:sn22:LOOKALIKE_DOMAIN,VETO:sn62:UNLIMITED_APPROVAL,VETO:sn34:SYNTHETIC_MEDIA,SCORE_BELOW_THRESHOLD:18.75<70` | #9671774 |
+
+Settlement: 0.000001 ETH to the demo merchant `0x95f30972730889Cf0F878530b0c3F6E5a5145158` · sent from a MetaMask smart account, memo nested in its execute() call. Audit log: 0 ETH to the oracle audit sink `0x78E35473d0580560F104639dAB3F0Eb65DE86e28` · sent from a MetaMask smart account, memo nested in its execute() call.
 <!-- PROOFS:END -->
 
-Both records are stored verbatim in [`src/proofs.js`](src/proofs.js); `test/interfaces.test.mjs` re-hashes them and checks the digest equals the one in the memo, and the dashboard's **Verify on-chain now** button (or the `settled_with_subnet_proof` MCP tool) reads the transaction back from Base Sepolia.
+Both records were decided live by the gate and are stored verbatim in [`src/proofs.js`](src/proofs.js); `test/interfaces.test.mjs` re-hashes them and checks the digest equals the one in the memo. The dashboard's **Verify on-chain now** button (or the `settled_with_subnet_proof` MCP tool) reads each transaction back from Base Sepolia, finds the memo (also when it is nested inside a smart-account `execute()` call), re-hashes the record, and for the settlement checks that the merchant's balance rose by the settled value in that block. The transactions were signed with a regular browser wallet on the [`/anchor`](https://dallopay-bittensor-oracle.nanna5934.workers.dev/anchor) page — no server key.
 
 ## The problem
 
@@ -134,11 +136,14 @@ Agent flow: `bittensor_risk_gate` → only if `APPROVED`, dallopay-mcp `send_pay
 
 ```bash
 npm ci
-npm test                 # 23 unit + integration tests, network mocked
+npm test                 # unit + integration tests, network mocked
 npx wrangler dev         # local Worker
 npx wrangler deploy      # Cloudflare Workers
-npm run key              # create demo Base Sepolia accounts (.settler.json, git-ignored)
-npm run settle           # evaluate both presets live and write the two proof txs
+npm run prepare-proofs   # evaluate both presets live, freeze the two records in src/proofs.js
+# then open /anchor and send both memos with a browser wallet (MetaMask) …
+npm run attach-proofs    # … find + verify the txs and write their hashes into src/proofs.js
+# (or, without a browser wallet: npm run key, fund it, npm run settle)
+node scripts/readme-proofs.mjs   # refresh the proof tables in README and the submission doc
 ```
 
 Zero runtime dependencies in the Worker (fetch + WebCrypto). `viem` is used only by the settlement script.

@@ -52,6 +52,23 @@ test('MCP: settled_with_subnet_proof reads the tx and checks the memo hash', asy
   assert.equal(missing.result.structuredContent.error, 'TX_NOT_FOUND');
 });
 
+test('verify: memo nested in a smart-account call, recipient balance checked in that block', async () => {
+  const { verifyTx } = await import('../src/verify.js');
+  const h = 'e'.repeat(64);
+  const txHash = '0x' + '2'.repeat(64);
+  const nested = '0xcef6d209' + '00'.repeat(96) + toHexData(settlementMemo('INV-9', h)).slice(2) + '00'.repeat(40);
+  const proof = { to: '0x' + '9'.repeat(40), valueWei: '1000000000000', record: null };
+  const tx = { tx: { input: nested, from: '0x' + 'a'.repeat(40), to: '0x' + 'd'.repeat(40), value: '0x0' }, receipt: { status: '0x1', blockNumber: '0xf0' } };
+  const ok = await verifyTx({ fetch: makeFetch({ tx, balances: { '0xef': '0x0', '0xf0': '0xe8d4a51000' } }), rpc: 'https://sepolia.base.org', txHash, expected: h, proof });
+  assert.equal(ok.verified, true);
+  assert.equal(ok.execution, 'smart-account');
+  assert.equal(ok.checks.memo_nested_in_smart_account_call, true);
+  assert.equal(ok.checks.recipient_received_value, true);
+  const none = await verifyTx({ fetch: makeFetch({ tx }), rpc: 'https://sepolia.base.org', txHash, expected: h, proof });
+  assert.equal(none.checks.recipient_received_value, false);
+  assert.equal(none.verified, false);
+});
+
 test('Worker routes: dashboard, evaluate, MCP over HTTP, 404', async () => {
   reset();
   const original = globalThis.fetch;

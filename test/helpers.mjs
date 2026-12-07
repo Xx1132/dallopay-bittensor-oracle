@@ -35,6 +35,7 @@ export function makeFetch(opts = {}) {
     tokenCode = '0x6080604052',
     usdc = '1.0001',
     tx = null,
+    balances = {},
   } = opts;
   const respond = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const impl = async (url, init = {}) => {
@@ -64,6 +65,7 @@ export function makeFetch(opts = {}) {
     if (u.includes('api.coinbase.com')) return respond({ data: { amount: usdc } });
     if (u.includes('sepolia.base.org') || u.includes('base-sepolia')) {
       if (body.method === 'eth_getCode') return respond({ jsonrpc: '2.0', id: 1, result: tokenCode });
+      if (body.method === 'eth_getBalance') return respond({ jsonrpc: '2.0', id: 1, result: balances[body.params[1]] ?? '0x0' });
       if (body.method === 'eth_blockNumber') return respond({ jsonrpc: '2.0', id: 1, result: '0x100' });
       if (body.method === 'eth_getTransactionByHash') return respond({ jsonrpc: '2.0', id: 1, result: tx?.tx ?? null });
       if (body.method === 'eth_getTransactionReceipt') return respond({ jsonrpc: '2.0', id: 1, result: tx?.receipt ?? null });
