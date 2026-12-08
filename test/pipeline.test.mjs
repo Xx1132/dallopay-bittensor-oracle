@@ -149,3 +149,38 @@ test('policy: weights sum to 1 and the threshold is enforced', () => {
   assert.equal(low.decision, 'BLOCKED');
   assert.ok(low.reasons[0].startsWith('SCORE_BELOW_THRESHOLD'));
 });
+
+test('live adapters use the real API shapes: SN8 validator keyless, Desearch /search, BitMind /detect-image', async () => {
+  const sn8 = { allowed: [{ trade_pair_id: 'BTCUSDC', trade_pair_category: 'crypto' }, { trade_pair_id: 'TAOUSDC', trade_pair_category: 'crypto' }], disabled: [] };
+  reset();
+  const keyless = await evaluate(good, { fetch: makeFetch({ sn8 }), env: {} });
+  assert.equal(keyless.stages.sn8.mode, 'LIVE');
+  assert.equal(keyless.stages.sn8.live.provider, 'taoshi:trade-pairs');
+  assert.equal(keyless.decision, 'APPROVED');
+
+  reset();
+  const withKey = await evaluate(good, { fetch: makeFetch({ sn8 }), env: { TAOSHI_API_KEY: 'k' } });
+  assert.ok(withKey.stages.sn8.probes.some((p) => p.provider === 'taoshi:statistics' && p.ok));
+
+  reset();
+  const noUsdc = await evaluate(good, { fetch: makeFetch({ sn8: { allowed: [{ trade_pair_id: 'BTCUSD', trade_pair_category: 'crypto' }] } }), env: {} });
+  assert.ok(noUsdc.stages.sn8.flags.some((f) => f.code === 'NO_USDC_MARKET'));
+
+  reset();
+  const clean = await evaluate(good, { fetch: makeFetch({ desearch: { results: [{ title: 'DalloPay docs', url: 'https://dallopay.com', highlights: ['payment links'] }] } }), env: { DESEARCH_API_KEY: 'k' } });
+  assert.equal(clean.stages.sn22.mode, 'LIVE');
+  assert.equal(clean.stages.sn22.evidence.liveMentions, 0);
+
+  reset();
+  const reported = await evaluate(good, { fetch: makeFetch({ desearch: { results: [{ title: 'dallopay.com scam', url: 'https://x.test', highlights: ['dallopay.com fraud and phishing'] }] } }), env: { DESEARCH_API_KEY: 'k' } });
+  assert.ok(reported.reasons.includes('VETO:sn22:SCAM_REPORTS'));
+
+  reset();
+  const bad = clone(good);
+  bad.attachments = [{ name: 'id.png', mime: 'image/png', url: 'https://example.test/id.png', sha256: 'a'.repeat(64) }];
+  let sent;
+  const media = await evaluate(bad, { fetch: makeFetch({ bitmind: (b) => { sent = b; return { isAI: true, confidence: 0.97 }; } }), env: { BITMIND_API_KEY: 'k' } });
+  assert.equal(sent.image, 'https://example.test/id.png');
+  assert.equal(media.stages.sn34.mode, 'LIVE');
+  assert.ok(media.reasons.includes('VETO:sn34:BITMIND_SYNTHETIC'));
+});

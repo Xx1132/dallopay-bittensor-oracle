@@ -2,11 +2,11 @@
 // Always: stablecoin peg check against a public spot reference, off-market
 // quote and amount-spike detectors, and — for alpha-denominated settlement —
 // constant-product slippage computed from the LIVE Finney pool reserves.
-// Live: a Taoshi signal endpoint scores the asset's short-horizon volatility.
+// Live: SN8's validator REST server (keyless /trade-pairs; /statistics with a key).
 
 import { timedJson } from '../http.js';
 import { flag } from '../heuristics.js';
-import { attempt, skipped, verdict } from './common.js';
+import { attempt, verdict } from './common.js';
 
 const STABLES = new Set(['USDC', 'USDT', 'TUSDT']);
 
@@ -70,26 +70,41 @@ export async function run(invoice, ctx) {
     }
   }
 
-  let live = skipped('taoshi:signal', 'TAOSHI_ENDPOINT / TAOSHI_API_KEY not set');
-  let liveScore = null;
-  if (ctx.env.TAOSHI_ENDPOINT && ctx.env.TAOSHI_API_KEY) {
-    live = await attempt('taoshi:signal', async () => {
-      const { json } = await timedJson(ctx.fetch, `${ctx.env.TAOSHI_ENDPOINT}?asset=${encodeURIComponent(currency)}`, { headers: { authorization: `Bearer ${ctx.env.TAOSHI_API_KEY}` } }, Number(ctx.env.LIVE_TIMEOUT_MS || 9000));
-      const vol = Number(json?.volatility ?? json?.data?.volatility);
-      if (!Number.isFinite(vol)) throw new Error('no volatility');
-      return { volatility: vol };
+  // Live: SN8's own validator REST server (Vanta / Proprietary Trading Network).
+  // `/trade-pairs` is public: the subnet's live list of tradable pairs, which
+  // tells us whether the settlement asset is a live market on SN8 right now.
+  // With TAOSHI_API_KEY the authenticated `/statistics` is read as well.
+  const validator = (ctx.env.TAOSHI_VALIDATOR_URL || 'https://validator.mainnet.vantatrading.io').replace(/\/$/, '');
+  const timeout = Number(ctx.env.LIVE_TIMEOUT_MS || 9000);
+  const live = await attempt('taoshi:trade-pairs', async () => {
+    const { json } = await timedJson(ctx.fetch, `${validator}/trade-pairs`, {}, timeout);
+    if (!Array.isArray(json?.allowed)) throw new Error('no allowed[]');
+    const crypto = json.allowed.filter((p) => p.trade_pair_category === 'crypto').map((p) => p.trade_pair_id);
+    const disabled = (json.disabled || []).map((p) => p?.trade_pair_id ?? p);
+    return { pairs: json.allowed.length, crypto, disabled };
+  });
+  if (live.ok) {
+    const { crypto, disabled } = live.value;
+    const wanted = STABLES.has(currency) ? null : alpha || currency === 'TAO' ? 'TAOUSDC' : `${currency}USDC`;
+    if (STABLES.has(currency) && !crypto.some((id) => id.endsWith('USDC'))) flags.push(flag('NO_USDC_MARKET', 'warn', 'SN8 lists no USDC-quoted market right now'));
+    if (wanted && disabled.includes(wanted)) flags.push(flag('MARKET_DISABLED', 'warn', `${wanted} is disabled on SN8`));
+    else if (wanted && !crypto.includes(wanted)) flags.push(flag('NO_SN8_MARKET', 'info', `${wanted} is not traded on SN8`));
+  } else flags.push(flag('SN8_VALIDATOR_UNCHECKED', 'info', 'SN8 validator did not answer'));
+  if (ctx.env.TAOSHI_API_KEY) {
+    const stats = await attempt('taoshi:statistics', async () => {
+      const { json } = await timedJson(ctx.fetch, `${validator}/statistics`, { headers: { authorization: `Bearer ${ctx.env.TAOSHI_API_KEY}` } }, timeout);
+      const miners = Array.isArray(json?.data) ? json.data.length : Array.isArray(json) ? json.length : Object.keys(json || {}).length;
+      return { miners };
     });
-    if (live.ok) {
-      liveScore = Math.max(0, 100 - live.value.volatility * 400);
-      if (live.value.volatility > 0.1) flags.push(flag('VOLATILITY_HIGH', 'warn', `Taoshi volatility ${live.value.volatility}`));
-    }
+    probes.push({ provider: stats.provider, ok: stats.ok, ms: stats.ms, error: stats.error, detail: stats.ok ? `${stats.value.miners} miner records` : undefined });
   }
+  const liveScore = null;
 
   return verdict({
     flags,
     liveScore,
     live,
     probes,
-    evidence: { currency, detectors: flags.map((f) => f.code), sn8Deviation: sn8?.priceDeviation ?? null, slippage: impact },
+    evidence: { currency, sn8Pairs: live.ok ? live.value.pairs : null, detectors: flags.map((f) => f.code), sn8Deviation: sn8?.priceDeviation ?? null, slippage: impact },
   });
 }

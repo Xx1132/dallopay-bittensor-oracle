@@ -1,24 +1,27 @@
-# Copy to .dev.vars for `wrangler dev`, or set each with `npx wrangler secret put NAME`.
-# Every key is optional: without it that subnet's stage runs its deterministic
-# fallback and the dashboard says so. Keyless real probes run either way.
+# Copy to .dev.vars for `wrangler dev`, or run `npm run keys` to store them as
+# Worker secrets. Every key is optional: without it that subnet's stage runs its
+# deterministic fallback and the dashboard says so. Keyless real probes run either way.
 
 # SN64 Chutes (https://chutes.ai) – LLM invoice / context risk
 CHUTES_API_KEY=
 # CHUTES_MODEL=deepseek-ai/DeepSeek-V3.2-TEE
 
-# SN22 Desearch (https://desearch.ai) – live web + X search
+# SN22 Desearch (https://console.desearch.ai) – POST /search, header "Authorization: <key>"
 DESEARCH_API_KEY=
 
-# SN62 Ridges – payload audit endpoint (POST JSON, returns {score, findings[]})
+# SN62 Ridges – Ridges has no public review API. Point this at a Ridges agent
+# you run: POST JSON, returns {score, findings[]}. Key is optional.
 RIDGES_ENDPOINT=
 RIDGES_API_KEY=
 
-# SN8 Taoshi – signal endpoint (GET ?asset=, returns {volatility})
-TAOSHI_ENDPOINT=
+# SN8 Taoshi / Vanta – live without a key (validator /trade-pairs).
+# A Request Network key (from Taoshi) also reads /statistics.
+# TAOSHI_VALIDATOR_URL=https://validator.mainnet.vantatrading.io
 TAOSHI_API_KEY=
 
-# SN34 BitMind – image detection endpoint (POST {image}, returns {isAI, confidence})
-BITMIND_ENDPOINT=
+# SN34 BitMind – POST https://api.bitmind.ai/detect-image, Bearer key.
+# BitMind closed new keys; the API retires 2027-01-01.
 BITMIND_API_KEY=
+# BITMIND_ENDPOINT=https://api.bitmind.ai/detect-image
 
 LIVE_TIMEOUT_MS=9000

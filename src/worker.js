@@ -23,9 +23,9 @@ export function liveConfig(env) {
   return {
     sn64: Boolean(env.CHUTES_API_KEY),
     sn22: Boolean(env.DESEARCH_API_KEY),
-    sn62: Boolean(env.RIDGES_ENDPOINT && env.RIDGES_API_KEY),
-    sn8: Boolean(env.TAOSHI_ENDPOINT && env.TAOSHI_API_KEY),
-    sn34: Boolean(env.BITMIND_ENDPOINT && env.BITMIND_API_KEY),
+    sn62: Boolean(env.RIDGES_ENDPOINT),
+    sn8: true, // keyless SN8 validator /trade-pairs; TAOSHI_API_KEY adds /statistics
+    sn34: Boolean(env.BITMIND_API_KEY),
   };
 }
 

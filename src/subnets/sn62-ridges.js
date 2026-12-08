@@ -78,14 +78,14 @@ export async function run(invoice, ctx) {
     if (code.ok && code.value.result === '0x') flags.push(flag('TOKEN_HAS_NO_CODE', 'critical', `${s.token} has no contract code on Base Sepolia`));
   }
 
-  let live = skipped('ridges:audit', 'RIDGES_ENDPOINT / RIDGES_API_KEY not set');
+  let live = skipped('ridges:audit', 'Ridges publishes no public review API; set RIDGES_ENDPOINT (+ RIDGES_API_KEY) to a Ridges agent you run');
   let liveScore = null;
   let liveFlags = [];
-  if (ctx.env.RIDGES_ENDPOINT && ctx.env.RIDGES_API_KEY) {
+  if (ctx.env.RIDGES_ENDPOINT) {
     live = await attempt('ridges:audit', async () => {
       const { json } = await timedJson(ctx.fetch, ctx.env.RIDGES_ENDPOINT, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.env.RIDGES_API_KEY}` },
+        headers: { 'content-type': 'application/json', ...(ctx.env.RIDGES_API_KEY ? { authorization: `Bearer ${ctx.env.RIDGES_API_KEY}` } : {}) },
         body: JSON.stringify({ task: 'audit_payment_payload', calldata: s.calldata, decoded: { ...call, amount: call.amount?.toString() }, mcp: invoice.mcp }),
       }, Number(ctx.env.LIVE_TIMEOUT_MS || 9000));
       if (typeof json.score !== 'number') throw new Error('no score');

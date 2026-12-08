@@ -36,6 +36,9 @@ export function makeFetch(opts = {}) {
     usdc = '1.0001',
     tx = null,
     balances = {},
+    sn8 = null,
+    desearch = null,
+    bitmind = null,
   } = opts;
   const respond = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const impl = async (url, init = {}) => {
@@ -62,6 +65,10 @@ export function makeFetch(opts = {}) {
       const status = dns[name] ?? (name.endsWith('.xyz') ? 3 : 0);
       return respond({ Status: status, Answer: status === 0 ? [{ data: '1.2.3.4' }] : undefined });
     }
+    if (u.includes('vantatrading.io/trade-pairs') && sn8) return respond(sn8);
+    if (u.includes('vantatrading.io/statistics')) return respond(init.headers?.authorization ? { data: [{}, {}, {}] } : { error: 'Unauthorized access' }, init.headers?.authorization ? 200 : 401);
+    if (u.endsWith('api.desearch.ai/search') && desearch) return init.headers?.authorization ? respond(desearch) : respond({ detail: 'Unauthorized' }, 401);
+    if (u.endsWith('api.bitmind.ai/detect-image') && bitmind) return respond(bitmind(body));
     if (u.includes('api.coinbase.com')) return respond({ data: { amount: usdc } });
     if (u.includes('sepolia.base.org') || u.includes('base-sepolia')) {
       if (body.method === 'eth_getCode') return respond({ jsonrpc: '2.0', id: 1, result: tokenCode });

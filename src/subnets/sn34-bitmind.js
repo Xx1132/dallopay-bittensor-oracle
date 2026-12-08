@@ -1,7 +1,9 @@
 // SN34 BitMind — deepfake / media & identity authenticity.
 // Always: provenance checks on every attachment (declared generator, edits
 // after signing, mime vs extension, missing hashes, unattested ID documents).
-// Live: each attachment URL is sent to a BitMind detection endpoint.
+// Live: each attachment URL goes to BitMind `POST https://api.bitmind.ai/detect-image`
+// (`Authorization: Bearer <key>`, body {image}, answer {isAI, confidence}).
+// BitMind closed new developer keys and retires this API on 2027-01-01.
 
 import { timedJson } from '../http.js';
 import { flag } from '../heuristics.js';
@@ -30,19 +32,23 @@ export async function run(invoice, ctx) {
   const flags = mediaFlags(attachments);
   if (!attachments.length) flags.push(flag('NO_MEDIA', 'info', 'No attachments to authenticate'));
 
-  let live = skipped('bitmind:detect', 'BITMIND_ENDPOINT / BITMIND_API_KEY not set');
+  let live = skipped('bitmind:detect-image', 'BITMIND_API_KEY not set (BitMind no longer issues new keys)');
   let liveScore = null;
   const scored = attachments.filter((a) => a.url);
-  if (ctx.env.BITMIND_ENDPOINT && ctx.env.BITMIND_API_KEY && scored.length) {
-    live = await attempt('bitmind:detect', async () => {
+  if (ctx.env.BITMIND_API_KEY && scored.length) {
+    const endpoint = ctx.env.BITMIND_ENDPOINT || 'https://api.bitmind.ai/detect-image';
+    live = await attempt('bitmind:detect-image', async () => {
       const results = await Promise.all(scored.map(async (a) => {
-        const { json } = await timedJson(ctx.fetch, ctx.env.BITMIND_ENDPOINT, {
+        const { json } = await timedJson(ctx.fetch, endpoint, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.env.BITMIND_API_KEY}` },
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.env.BITMIND_API_KEY}`, 'x-bitmind-application': 'oracle-api' },
           body: JSON.stringify({ image: a.url }),
         }, Number(ctx.env.LIVE_TIMEOUT_MS || 9000));
-        const p = Number(json?.confidence ?? json?.probability ?? json?.score);
-        const isAI = Boolean(json?.isAI ?? json?.is_ai ?? p > 0.5);
+        if (typeof json?.isAI !== 'boolean') throw new Error('no isAI');
+        const isAI = json.isAI;
+        const c = Number(json.confidence);
+        // confidence is about the verdict; turn it into P(synthetic).
+        const p = Number.isFinite(c) ? (isAI ? c : 1 - c) : isAI ? 1 : 0;
         return { name: a.name, isAI, p };
       }));
       return results;

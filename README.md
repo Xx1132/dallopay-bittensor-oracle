@@ -82,12 +82,21 @@ The dashboard labels every stage, every time:
 - **LIVE INFERENCE** — that subnet's inference API answered this request. Requires the subnet's API key on the deployment.
 - **DETERMINISTIC FALLBACK** — no key for that subnet on this deployment, so the stage's own detectors decided (the keyless real probes above still ran).
 
-The public deployment currently has **no subnet API keys**, so its stages show DETERMINISTIC FALLBACK while the Finney reads, Chutes model discovery, DNS, Base Sepolia RPC and spot price calls are real. To switch a stage to live inference:
+Where each subnet stands on the public deployment (checked against the real services on 2026-12-08):
+
+| Subnet | Live call | Key | Status |
+|---|---|---|---|
+| SN8 Taoshi / Vanta | `GET https://validator.mainnet.vantatrading.io/trade-pairs` (the subnet validator's live market list) | none | **LIVE on every request** (1,128 pairs). `TAOSHI_API_KEY` adds `/statistics` |
+| SN64 Chutes | `POST llm.chutes.ai/v1/chat/completions` | `CHUTES_API_KEY` | LIVE once the key is set; `/v1/models` is read keyless either way |
+| SN22 Desearch | `POST api.desearch.ai/search`, header `Authorization: <key>` | `DESEARCH_API_KEY` | LIVE once the key is set (the endpoint answers 401/403 without one) |
+| SN34 BitMind | `POST api.bitmind.ai/detect-image`, Bearer key, `{image}` → `{isAI, confidence}` | `BITMIND_API_KEY` | Only with an existing key: BitMind closed new keys and retires this API on 2027-01-01 |
+| SN62 Ridges | `RIDGES_ENDPOINT` (a Ridges agent you run) | optional | Ridges publishes no public review API, so this stays a deterministic decoder plus real Base Sepolia `eth_getCode` |
+
+Set the keys in one go (each value goes into wrangler's hidden prompt, nothing is printed or saved by the script):
 
 ```bash
-npx wrangler secret put CHUTES_API_KEY      # SN64
-npx wrangler secret put DESEARCH_API_KEY    # SN22
-# SN62 / SN8 / SN34: *_ENDPOINT and *_API_KEY, see .dev.vars.example
+npm run keys                      # asks about each key, Enter skips
+npm run keys -- DESEARCH_API_KEY  # just one
 ```
 
 Strict mode (`require_live`) exists so a production operator can refuse to settle on anything but live subnet inference.

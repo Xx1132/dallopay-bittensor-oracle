@@ -11,6 +11,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "key": "node scripts/new-settler-key.mjs",
+    "keys": "node scripts/set-keys.mjs",
     "prepare-proofs": "node scripts/prepare-proofs.mjs",
     "attach-proofs": "node scripts/attach-proofs.mjs",
     "settle": "node scripts/settle-onchain.mjs",

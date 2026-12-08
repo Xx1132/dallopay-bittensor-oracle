@@ -1,6 +1,6 @@
 // SN22 Desearch — web, reputation & OSINT verification of the payee.
-// Live: Desearch AI search over web + X for scam / fraud reports about the
-// payee domain and handle. Always: a real DNS-over-HTTPS lookup (does the
+// Live: Desearch `POST /search` (api.desearch.ai, `Authorization: <key>`) for
+// scam / fraud reports about the payee domain and handle. Always: a real DNS-over-HTTPS lookup (does the
 // domain exist at all?) plus deterministic look-alike / risky-TLD detectors.
 
 import { timedJson } from '../http.js';
@@ -13,6 +13,17 @@ export async function resolveDomain(ctx, domain) {
 }
 
 const SCAM_WORDS = /\b(scam|scammer|fraud|phishing|rug ?pull|drainer|impersonat\w*|fake)\b/gi;
+
+// Count scam words only in results that name the payee themselves.
+export function scamMentions(results, domain, handle) {
+  let n = 0;
+  for (const r of results) {
+    const text = [r?.title, r?.url, r?.snippet, ...(Array.isArray(r?.highlights) ? r.highlights : [])].join(' ').toLowerCase();
+    const names = (domain && text.includes(domain)) || (handle && text.includes(handle.toLowerCase()));
+    if (names) n += (text.match(SCAM_WORDS) || []).length;
+  }
+  return n;
+}
 
 export async function run(invoice, ctx) {
   const domain = String(invoice.payee?.domain || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
@@ -30,20 +41,19 @@ export async function run(invoice, ctx) {
     else if (!dns.ok) flags.push(flag('DNS_UNCHECKED', 'info', 'DNS lookup did not answer'));
   }
 
-  let live = skipped('desearch:ai/search', 'DESEARCH_API_KEY not set');
+  let live = skipped('desearch:search', 'DESEARCH_API_KEY not set');
   let hits = null;
   if (ctx.env.DESEARCH_API_KEY && (domain || handle)) {
-    live = await attempt('desearch:ai/search', async () => {
+    live = await attempt('desearch:search', async () => {
       const base = ctx.env.DESEARCH_BASE_URL || 'https://api.desearch.ai';
       const subject = [domain && `"${domain}"`, handle && `"@${handle}"`].filter(Boolean).join(' OR ');
-      const { json } = await timedJson(ctx.fetch, `${base}/desearch/ai/search`, {
+      const { json } = await timedJson(ctx.fetch, `${base}/search`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: ctx.env.DESEARCH_API_KEY },
-        body: JSON.stringify({ prompt: `${subject} scam OR fraud OR phishing reports`, tools: ['web', 'twitter'], date_filter: 'PAST_MONTH', streaming: false, result_type: 'LINKS_WITH_FINAL_SUMMARY' }),
+        body: JSON.stringify({ query: `${subject} scam fraud phishing`, mode: 'fast', count: 10, highlights: true }),
       }, Number(ctx.env.LIVE_TIMEOUT_MS || 9000));
-      const text = JSON.stringify(json);
-      const near = (domain && text.toLowerCase().includes(domain)) || (handle && text.toLowerCase().includes(handle.toLowerCase()));
-      return { mentions: near ? (text.match(SCAM_WORDS) || []).length : 0, size: text.length };
+      if (!Array.isArray(json?.results)) throw new Error('no results[]');
+      return { results: json.results.length, mentions: scamMentions(json.results, domain, handle) };
     });
     if (live.ok) {
       hits = live.value.mentions;
@@ -56,6 +66,6 @@ export async function run(invoice, ctx) {
     flags,
     live,
     probes,
-    evidence: { domain, handle: handle || null, detectors: flags.map((f) => f.code), liveMentions: hits },
+    evidence: { domain, handle: handle || null, detectors: flags.map((f) => f.code), liveMentions: hits, liveResults: live.ok ? live.value.results : null },
   });
 }

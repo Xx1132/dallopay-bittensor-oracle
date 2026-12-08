@@ -19,7 +19,7 @@ export const SUBNETS = [
     stage: 'Web / reputation / OSINT verification',
     role: 'Checks that the payee domain and X handle exist and searches the live web for recent scam reports.',
     weight: 0.2,
-    liveVia: 'Desearch AI search API (api.desearch.ai, DESEARCH_API_KEY) + DNS-over-HTTPS',
+    liveVia: 'Desearch POST /search (api.desearch.ai, DESEARCH_API_KEY) + DNS-over-HTTPS',
     code: 'src/subnets/sn22-desearch.js',
   },
   {
@@ -29,7 +29,7 @@ export const SUBNETS = [
     stage: 'Code, contract & MCP payload integrity',
     role: 'Decodes the settlement calldata and MCP tool payload and proves they move exactly the invoiced amount to the invoiced payee.',
     weight: 0.2,
-    liveVia: 'Ridges agent endpoint (RIDGES_ENDPOINT + RIDGES_API_KEY) + Base Sepolia eth_getCode',
+    liveVia: 'Your Ridges agent (RIDGES_ENDPOINT; Ridges has no public review API) + Base Sepolia eth_getCode',
     code: 'src/subnets/sn62-ridges.js',
   },
   {
@@ -39,7 +39,7 @@ export const SUBNETS = [
     stage: 'Market price, slippage & liquidity risk',
     role: 'Flags stablecoin de-pegs, off-market quotes, and slippage on alpha-pool settlement using live Finney pool reserves.',
     weight: 0.15,
-    liveVia: 'Taoshi signal endpoint (TAOSHI_ENDPOINT + TAOSHI_API_KEY) + Finney pool reserves',
+    liveVia: 'SN8 validator REST (validator.mainnet.vantatrading.io /trade-pairs keyless, /statistics with TAOSHI_API_KEY) + Finney pool reserves',
     code: 'src/subnets/sn8-taoshi.js',
   },
   {
@@ -49,7 +49,7 @@ export const SUBNETS = [
     stage: 'Deepfake / media & identity authenticity',
     role: 'Scores attached invoices, IDs and screenshots for synthetic or manipulated media.',
     weight: 0.15,
-    liveVia: 'BitMind detection API (BITMIND_ENDPOINT + BITMIND_API_KEY)',
+    liveVia: 'BitMind POST /detect-image (BITMIND_API_KEY; BitMind closed new keys, API retires 2027-01-01)',
     code: 'src/subnets/sn34-bitmind.js',
   },
 ];
