@@ -62,6 +62,7 @@ export async function evaluate(invoice, { fetch: fetchImpl = fetch, env = {}, re
     stages,
     timeline: timeline.sort((a, b) => a.start - b.start),
     liveCount: SUBNETS.filter((s) => stages[s.key]?.mode === 'LIVE').length,
+    reachedCount: SUBNETS.filter((s) => stages[s.key]?.mode === 'REACHED').length,
     record,
     elapsedMs: Date.now() - t0,
   };

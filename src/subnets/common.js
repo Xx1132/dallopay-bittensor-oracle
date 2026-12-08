@@ -12,6 +12,11 @@ export async function attempt(provider, fn) {
   }
 }
 
+// The subnet API authenticated our key but refused for billing (402) or
+// rate (429): the integration is real, the answer is not used.
+export const REACHED_CODES = ['HTTP_402', 'HTTP_429'];
+export const reachedOnly = (live) => Boolean(live?.attempted && !live.ok && REACHED_CODES.includes(live.error));
+
 export const skipped = (provider, reason) => ({ attempted: false, ok: false, provider, reason });
 
 // Combine deterministic flags with an optional live score: the stricter wins.
@@ -23,7 +28,7 @@ export function verdict({ flags, liveScore = null, live, probes = [], evidence =
     score,
     heuristicScore,
     liveScore,
-    mode: live?.ok ? 'LIVE' : 'FALLBACK',
+    mode: live?.ok ? 'LIVE' : reachedOnly(live) ? 'REACHED' : 'FALLBACK',
     flags,
     live: liveMeta,
     probes,

@@ -38,6 +38,7 @@ export function makeFetch(opts = {}) {
     balances = {},
     sn8 = null,
     desearch = null,
+    desearch402 = false,
     bitmind = null,
   } = opts;
   const respond = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -67,6 +68,7 @@ export function makeFetch(opts = {}) {
     }
     if (u.includes('vantatrading.io/trade-pairs') && sn8) return respond(sn8);
     if (u.includes('vantatrading.io/statistics')) return respond(init.headers?.authorization ? { data: [{}, {}, {}] } : { error: 'Unauthorized access' }, init.headers?.authorization ? 200 : 401);
+    if (u.endsWith('api.desearch.ai/search') && desearch402) return respond({ detail: 'Insufficient credits' }, 402);
     if (u.endsWith('api.desearch.ai/search') && desearch) return init.headers?.authorization ? respond(desearch) : respond({ detail: 'Unauthorized' }, 401);
     if (u.endsWith('api.bitmind.ai/detect-image') && bitmind) return respond(bitmind(body));
     if (u.includes('api.coinbase.com')) return respond({ data: { amount: usdc } });

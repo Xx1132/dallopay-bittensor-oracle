@@ -80,6 +80,7 @@ The dashboard labels every stage, every time:
 
 - **ON-CHAIN** — Finney state for that subnet was read at the anchor block. *Real on every request.*
 - **LIVE INFERENCE** — that subnet's inference API answered this request. Requires the subnet's API key on the deployment.
+- **KEY ACCEPTED · NO CREDIT** — the subnet's API was called with the deployment's key and answered 402 Payment Required. The integration is real; the answer is not used and the stage's detectors decide. Strict mode does not count it as live.
 - **DETERMINISTIC FALLBACK** — no key for that subnet on this deployment, so the stage's own detectors decided (the keyless real probes above still ran).
 
 Where each subnet stands on the public deployment (checked against the real services on 2026-12-08):
@@ -87,8 +88,8 @@ Where each subnet stands on the public deployment (checked against the real serv
 | Subnet | Live call | Key | Status |
 |---|---|---|---|
 | SN8 Taoshi / Vanta | `GET https://validator.mainnet.vantatrading.io/trade-pairs` (the subnet validator's live market list) | none | **LIVE on every request** (1,128 pairs). `TAOSHI_API_KEY` adds `/statistics` |
-| SN64 Chutes | `POST llm.chutes.ai/v1/chat/completions` | `CHUTES_API_KEY` | LIVE once the key is set; `/v1/models` is read keyless either way |
-| SN22 Desearch | `POST api.desearch.ai/search`, header `Authorization: <key>` | `DESEARCH_API_KEY` | LIVE once the key is set (the endpoint answers 401/403 without one) |
+| SN64 Chutes | `POST llm.chutes.ai/v1/chat/completions` | `CHUTES_API_KEY` (set) | **KEY ACCEPTED · NO CREDIT**: called on every request, the key authenticates and Chutes answers 402 until the account is topped up. `/v1/models` is read keyless |
+| SN22 Desearch | `POST api.desearch.ai/search`, header `Authorization: <key>` | `DESEARCH_API_KEY` (set) | **KEY ACCEPTED · NO CREDIT**: called on every request, answers 402 until credit is added |
 | SN34 BitMind | `POST api.bitmind.ai/detect-image`, Bearer key, `{image}` → `{isAI, confidence}` | `BITMIND_API_KEY` | Only with an existing key: BitMind closed new keys and retires this API on 2027-01-01 |
 | SN62 Ridges | `RIDGES_ENDPOINT` (a Ridges agent you run) | optional | Ridges publishes no public review API, so this stays a deterministic decoder plus real Base Sepolia `eth_getCode` |
 

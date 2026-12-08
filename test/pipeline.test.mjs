@@ -184,3 +184,14 @@ test('live adapters use the real API shapes: SN8 validator keyless, Desearch /se
   assert.equal(media.stages.sn34.mode, 'LIVE');
   assert.ok(media.reasons.includes('VETO:sn34:BITMIND_SYNTHETIC'));
 });
+
+test('a subnet API that accepts the key but answers 402 is REACHED, not LIVE, and strict mode still blocks', async () => {
+  reset();
+  const r = await evaluate(good, { fetch: makeFetch({ desearch402: true }), env: { DESEARCH_API_KEY: 'k' } });
+  assert.equal(r.stages.sn22.mode, 'REACHED');
+  assert.equal(r.reachedCount, 1);
+  assert.equal(r.decision, 'APPROVED');
+  reset();
+  const strict = await evaluate(good, { fetch: makeFetch({ desearch402: true }), env: { DESEARCH_API_KEY: 'k' }, requireLive: true });
+  assert.ok(strict.reasons.includes('LIVE_QUORUM_NOT_MET:sn22'));
+});
